@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: local_demo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./bd_airflow:/source:ro
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 4s
+      retries: 60
+  airflow:
+    image: apache/airflow:3.1.7
+    command: standalone
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__PARALLELISM: "3"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:local_demo@db/meta
+      SHOP_DSN: "host=db dbname=postgres user=postgres password=local_demo"
+    volumes:
+      - ./dags:/opt/airflow/dags:ro
+      - ./sql:/opt/airflow/sql:ro
+      - ./data:/opt/airflow/data:ro
+      - logs:/opt/airflow/logs
+volumes:
+  pgdata:
+  logs:
